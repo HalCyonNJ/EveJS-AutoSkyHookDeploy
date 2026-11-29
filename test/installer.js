@@ -130,6 +130,9 @@ function resolveInstaller(modDir) {
 
 function register(harness) {
   const { test, modDir } = harness;
+  const manifestVersion = JSON.parse(
+    fs.readFileSync(path.join(modDir, "evejs-launcher.mod.json"), "utf8"),
+  ).version;
   const resolved = resolveInstaller(modDir);
   if (!resolved) {
     test("installer: suite available", () => {
@@ -486,8 +489,14 @@ ${result.stderr}`);
       );
       const updateOutput = run("update.js", []);
       assert.match(updateOutput, /Updater/u);
-      assert.match(updateOutput, /Installed {2}: v1\.1\.9/u);
-      assert.match(updateOutput, /Updating to: v1\.1\.9/u);
+      assert.ok(
+        updateOutput.includes(`Installed  : v${manifestVersion}`),
+        updateOutput,
+      );
+      assert.ok(
+        updateOutput.includes(`Updating to: v${manifestVersion}`),
+        updateOutput,
+      );
 
       run("install.js", []);
       assert.deepStrictEqual(
@@ -516,7 +525,10 @@ ${result.stderr}`);
       assert.match(statusOutput, /Docker {5}: registered/u);
       assert.match(statusOutput, /Native {5}: registered/u);
       assert.match(statusOutput, /Build ctx {2}: mods\/ included/u);
-      assert.match(statusOutput, /Version {4}: installed v1\.1\.9, payload v1\.1\.9/u);
+      assert.ok(
+        statusOutput.includes(`Version    : installed v${manifestVersion}, payload v${manifestVersion}`),
+        statusOutput,
+      );
 
       const dryRun = spawnSync(
         process.execPath,

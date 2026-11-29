@@ -4,6 +4,25 @@ All notable changes to this mod are recorded here. One section per release; the
 version matches `MOD_VERSION` in `loader.js` and the version in
 `evejs-launcher.mod.json`.
 
+## 1.1.10 - 2026-11-29
+
+**Compatibility only: re-checked against EveJS 261126.2.**
+
+- Every vendor entry point this mod calls is still present in 261126.2: the chat
+  seams (`executeChatCommand` / `executeClientChatCommand` and
+  `broadcastLocalMessage` / `sendChannelMessage`), `sovModernState`
+  (`getSkyhook`, `listLocalSkyhooks`), `space/runtime.js` (`ensureScene`,
+  `spawnDynamicInventoryEntity`, `destroyDynamicInventoryEntity`,
+  `isSolarSystemSceneLoaded`, `getSceneByDescriptor`), `warpInPointParity`,
+  `structureState`, `planetOrbitalState`, `itemStore`, `identityAllocator`,
+  `gameStore`, `sovSystemRules`, `sessionRegistry` and `structureLocation`.
+- The two chat callers still route through the same seams: the client dispatcher
+  still exports `executeClientChatCommand`, and `xmppStubServer` still turns a
+  thrown `broadcastLocalMessage` into a sender-only system line.
+- Suite 149/149; the loader, the installer and the launcher helper are unchanged.
+- `compatibility.evejsVersions` now also lists `261126.2`.
+- No behaviour change, no server source edit.
+
 ## 1.1.9 - 2026-11-18
 
 **Live fix: the launcher helper spoke the wrong protocol.**

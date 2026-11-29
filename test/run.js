@@ -838,7 +838,7 @@ test("launcher manifest matches the loader version", () => {
   assert.deepStrictEqual([...manifest.supportedBackends], ["native", "docker"]);
   assert.strictEqual(manifest.activation.strategy, "loader_rename");
   assert.strictEqual(manifest.restart, "game_server");
-  assert.deepStrictEqual([...manifest.compatibility.evejsVersions], ["261018.1", "261028.1", "261108.1", "261115.2"]);
+  assert.deepStrictEqual([...manifest.compatibility.evejsVersions], ["261018.1", "261028.1", "261108.1", "261115.2", "261126.2"]);
   // The third-party launcher rejects a descriptor whose description is over 1000
   // characters ("Description must be bounded plain text").
   assert.ok(manifest.description.length <= 1000, "description must stay within the launcher limit");
@@ -2651,7 +2651,7 @@ test("launcher: the CLI helper writes a protocol-valid reply file", () => {
       protocol: "evejs_launcher_mod_v1",
       requestId,
       action: "install",
-      mod: { id: "autoSkyHookDeploy", version: "1.1.9", root: modDir, path: modDir },
+      mod: { id: "autoSkyHookDeploy", version: "1.1.10", root: modDir, path: modDir },
       runtime: { backend: "native", evejsRoot: modDir, clientRoot: null },
       profile: null,
       settings: {},
