@@ -6,8 +6,13 @@ version matches `MOD_VERSION` in `loader.js` and the version in
 
 ## 1.1.12 - 2026-12-24
 
-**Compatibility only: re-checked against EveJS 261223.2.**
+**EveJS 261223.2 compatibility + obsolete slow-restart warnings removed.**
 
+- 261223.2 optimised the Skyhook scene/bootstrap path. The old `###WARNING###`
+  slow-restart notices are removed: `/ash help`, the region-anchor start reply and
+  the completed region-run summary no longer warn about a slow next boot and no
+  longer recommend a restart. The docked/online gate for region runs stays
+  (refusal and abort messages still use the warning framing). Suite 149/149.
 - 261223.2 rewrote many server files from CRLF to LF. Comparing content modulo
   line endings: 16 of the 20 vendor files inspected for this mod are identical,
   including `chatRuntime`, `chatHub`, `sessionRegistry`, `sovModernState`,
@@ -24,7 +29,7 @@ version matches `MOD_VERSION` in `loader.js` and the version in
   functions or 13 runtime vendor entry points this mod uses was removed or
   changed in contract. Suite 149/149; loader/installer/helper unchanged.
 - `compatibility.evejsVersions` now also lists `261223.2`.
-- No behaviour change, no server source edit.
+- No server source edit; only the obsolete warning text and docs changed.
 
 ## 1.1.11 - 2026-12-02
 

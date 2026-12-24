@@ -5556,10 +5556,10 @@ test("the live vendor tree still refuses what this mod refuses to call", () => {
 
 // ─── the anchor safety gate ─────────────────────────────────────────────────
 //
-// Anchoring is the one run that makes the NEXT server restart slow (the vendor
-// initialises each new Skyhook's silo on that boot, one at a time), so the caller
-// has to be docked and online: the run refuses to start otherwise, stops the
-// moment they undock or drop, and every reply says the restart is coming.
+// Anchoring is the one run that creates Skyhooks, so a region run keeps the
+// docked/online gate. Upstream 261223.2 optimised the old slow scene/bootstrap
+// path, so the slow-restart warning text was removed in 1.1.12; a refusal or an
+// abort while the run is in flight still uses the ###WARNING### framing.
 
 function anchorRegionFixture() {
   const systems = [SYSTEM_ID, 30000144];
@@ -5613,23 +5613,24 @@ test("anchor here: a single system needs no dock gate and no restart nag", () =>
   assert.match(reply, /deployed 3, skipped 0 already present/u, reply);
 });
 
-test("/ash help explains the slow restart after anchoring", () => {
+test("/ash help no longer carries the obsolete slow-restart warning", () => {
   const { fixture, deps } = createFixture();
   const runtime = createRuntimeWith(fixture, deps);
   const config = configModule.load(modDir, {});
   const reply = chatCommand.handleCommand(runtime, config, session(), "help").message;
-  assert.match(reply, /###WARNING###/u, reply);
-  assert.match(reply, /NEXT server restart slow/u, reply);
-  assert.match(reply, /later restarts are fast again/u, reply);
+  assert.doesNotMatch(reply, /###WARNING###/u, reply);
+  assert.doesNotMatch(reply, /NEXT server restart slow/u, reply);
+  assert.doesNotMatch(reply, /slow/u, reply);
 });
 
-test("anchor region: the start reply warns to stay docked", () => {
+test("anchor region: the start reply is the plan and countdown, without the obsolete warning", () => {
   const clock = createClock();
   const messages = [];
   const run = startRegionRun(clock, messages, {});
-  assert.match(run.reply, /###WARNING###/u, run.reply);
-  assert.match(run.reply, /STAY DOCKED while this runs/u, run.reply);
-  assert.match(run.reply, /restarts are fast again/u, run.reply);
+  assert.doesNotMatch(run.reply, /###WARNING###/u, run.reply);
+  assert.doesNotMatch(run.reply, /STAY DOCKED while this runs/u, run.reply);
+  assert.doesNotMatch(run.reply, /restarts are fast again/u, run.reply);
+  assert.match(run.reply, /starting in \d+ s/u, run.reply);
 });
 
 test("anchor region: undocking stops the run immediately", () => {
@@ -5646,7 +5647,7 @@ test("anchor region: undocking stops the run immediately", () => {
   const config = configModule.load(modDir, {});
   const caller = session();
   const reply = chatCommand.handleCommand(runtime, config, caller, "anchor region 10000043").message;
-  assert.match(reply, /###WARNING###/u, reply);
+  assert.doesNotMatch(reply, /###WARNING###/u, reply);
   clock.advance(15000);
   const deployedAfterFirst = fixture.calls
     .filter((entry) => entry.fn === "createSpaceItemForOwner").length;
@@ -5686,15 +5687,16 @@ test("anchor region: a disconnect stops the run immediately", () => {
   assert.strictEqual(clock.pending(), 0);
 });
 
-test("anchor region: completion recommends one restart", () => {
+test("anchor region: completion no longer recommends a slow-restart warning", () => {
   const clock = createClock();
   const messages = [];
   const run = startRegionRun(clock, messages, {});
   clock.advance(100000);
   assert.ok(messages.length > 0, "the run must report");
   const last = messages[messages.length - 1];
-  assert.match(last, /###WARNING###/u, last);
-  assert.match(last, /Restart the game server once now, while you are docked/u, last);
+  assert.doesNotMatch(last, /###WARNING###/u, last);
+  assert.doesNotMatch(last, /Restart the game server once now, while you are docked/u, last);
+  assert.doesNotMatch(last, /slow/u, last);
 });
 
 require("./installer")({ test, modDir });

@@ -267,33 +267,17 @@ presence of a hub.
 
 ### The boot cost, and why anchor needs you docked
 
-A Skyhook conjured here has no `raid`/`silo` record. On the next server boot the
-vendor's `reconcileDurableRaids()` (`server/src/services/sovereignty/skyhookRaidRuntime.js:536`)
-walks every such Skyhook and runs `ensureSilo(initializeRecord(record))` for each
-(`:543`); every call does its own bootstrap check, a synchronous table flush and a
-custody mint, so it costs seconds per Skyhook. A region of hundreds of them turns
-that first boot into a very long one; the second boot finds the records and is fast.
+EveJS **261223.2** has optimised the Skyhook scene/bootstrap path that older builds
+paid on the first boot after anchoring (one silo initialisation per Skyhook) and
+on every scene entry. autoSkyHookDeploy **1.1.12** therefore no longer emits the old
+`###WARNING###` slow-restart notices and no longer recommends a restart.
 
-That is why a **region** anchor is gated on the caller: it refuses to start unless
-the session is the live registered session and the ship is docked (the vendor's own
+The region anchor still keeps its docked/online gate: it refuses to start unless the
+session is the live registered session and the ship is docked (the vendor's own
 `sessionRegistry.isRegisteredSession` and `structureLocation.isDockedSession`),
-the run re-checks both on every countdown tick and before every system, and the
-first violation stops it immediately (`abortRunForPresence`) with the completed
-systems already committed. A single-system anchor is not gated: a handful of
-Skyhooks costs the next boot a moment, so it runs from anywhere. The replies carry
-the same explanation in `###WARNING###` blocks, and a completed region run
-recommends one deliberate restart while docked.
-
-The same cost shows up **in game**, and it is measured, not guessed. Every scene
-entry re-hydrates the destination system's items and orbitals
-(`solarSystemScene.js:253/261-299`), and the client bind waits for it
-(`beyonceService.js:4431-4437`). On a live server with 917 Skyhooks (108 systems,
-5-14 per system): undock handler 1.7-2.4 s, bind bootstrap 7.9-9.8 s, roughly
-0.6-0.9 s per Skyhook; the same server was otherwise idle (0.4 ms median `/health`,
-~9% CPU). Each Skyhook is three `items` rows - the hook, its reagent silo (group
-4745) and an `item-custody` receipt (typeID 81933) - so a 9-Skyhook system has 37
-item rows to hydrate. That is the vendor's scene bootstrap, not this mod: after a
-deploy the mod does no background work at all.
+re-checks both on every countdown tick and before every system, and the first
+violation stops it immediately (`abortRunForPresence`) with the completed systems
+already committed. A single-system anchor is not gated and runs from anywhere.
 
 ---
 

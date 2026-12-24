@@ -82,19 +82,16 @@ warping in does not materialise inside it (`/ash offset` changes that). Only a b
 the game has no warp-in point for (a body under 90 km radius, an asteroid belt) gets
 a plain fallback placement instead.
 
-### Region runs: docked only, and one slow restart afterwards
+### Region runs: docked only
 
 A **region** anchor refuses to start unless you are docked and online, and it
 re-checks both on every countdown tick and before every system, so undocking or
 logging off stops it immediately - the systems already finished stay committed and
-verified. A single system (`here` / `system <id>`) needs none of that: it is a
-handful of Skyhooks, runs from anywhere, and costs the next boot only a moment.
+verified. A single system (`here` / `system <id>`) runs from anywhere.
 
-The **first server restart after a region anchor is slow, and that is expected**:
-on that boot the server initialises a raid/silo record for every new Skyhook, one
-at a time, and each takes seconds. A whole region can make it take a very long
-time. It is not a hang, and later restarts are fast again. Finish the run docked,
-then restart the game server once yourself, at a time you choose.
+EveJS **261223.2** has optimised the Skyhook scene/bootstrap path, so the old
+slow-restart warning was removed in **1.1.12**. Anchoring no longer warns that the
+next server boot will be slow and no longer asks you to schedule a restart.
 
 **A system with three free planets**
 

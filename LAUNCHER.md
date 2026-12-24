@@ -31,7 +31,7 @@ default and range, so the panel and the code cannot disagree:
 | Landing-point offset (m) | `offsetMeters` - how far past the planet's landing point a Skyhook is placed (default 25000). `/ash offset` changes it in game and writes it back to this file. |
 | Fallback standoff beyond the surface (m) | `standoffMeters` - used only for a body the game has no warp-in point for. |
 | Fallback orbit margin (planet radii) | `orbitMargin` - the other half of that fallback. |
-| Region run countdown (seconds) | `regionCountdownSeconds` - the warning before a region run starts (default 15). |
+| Region run countdown (seconds) | `regionCountdownSeconds` - the countdown before a region run starts (default 15). |
 | Delay between region systems (ms) | `regionStepDelayMs` - the gap between systems in a region run (default 2000). |
 | Maximum planets per system command | `maxPlanetsPerCommand` - refuses a system bigger than this. |
 | Allow /ash anchor | `allowDeploy`. |

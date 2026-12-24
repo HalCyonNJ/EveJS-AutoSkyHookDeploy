@@ -36,45 +36,29 @@ is never shown to anybody else.
 - 🌍 **Whole systems or whole regions.** `/ash anchor system <id>` and `/ash anchor region <id>` work the same way, one system at a time, with a countdown, a per-system result and a time estimate you can cancel with `/ash stop`.
 - 🧹 **Remove them again.** `/ash remove <id>` destroys one Skyhook (also by planet name), `/ash unanchor here|system|region` clears a whole scope, and `/ash status` reads every planet back as live, free, or free over a destroyed tombstone.
 - 🚀 **Placement matches the game.** A conjured Skyhook sits on the planet's own warp-in point plus the configured offset (default 25 km), so a ship warping in lands beside it instead of inside it.
-- 🐢 **Docked-only region runs.** A region or align run refuses to start unless you are docked and online, stops the moment you undock or disconnect, and warns that the next restart will be slow - every new Skyhook is initialised on that boot.
+- 🔒 **Docked-only region runs.** A region or align run refuses to start unless you are docked and online, and stops the moment you undock or disconnect; the systems already finished stay committed and verified.
 - 🧱 **One live Skyhook per planet.** A planet that already has a live or structure-shaped Skyhook is never built on twice, and NPC/faction space is refused for a single system and skipped inside a region.
 - 💬 **Both spellings work for every character.** `/ash ...` and `!ash ...` do the same thing and need no staff rights; the `!ash` line is consumed before it is broadcast.
 - 🖥️ **Server-side only.** Two chat entry points are overlaid in memory at startup; no vendor file is edited on disk and no client overlay is shipped.
 
-## Before you anchor a region: dock first, and expect one slow restart
+## Before you anchor a region: stay docked while it runs
 
 **A region run only starts while you are docked and online.** Undock, log off, or
 relog during it and it stops immediately at the next step - the systems already
 finished stay committed and verified, nothing is left half-done. A single system
-(`/ash anchor here`, `/ash anchor system <id>`) is a handful of Skyhooks and needs
-none of that: it runs from anywhere, and its boot cost is a moment.
+(`/ash anchor here`, `/ash anchor system <id>`) runs from anywhere.
 
-**The first server restart after anchoring a region is slow, and that is
-expected.** A Skyhook conjured here has no raid/silo record, so on the next boot
-the server initialises one for every new Skyhook, one at a time, and each takes
-seconds. A whole region can turn that boot into a very long one. It is not a hang.
-Once the records exist, later restarts are fast again. So: finish the run while
-docked, then restart the game server once yourself, at a time you choose - `/ash`
-and every completed region run say the same thing in a `###WARNING###` block.
+EveJS **261223.2** has optimised the Skyhook scene/bootstrap path. The old
+slow-restart warning was removed in **1.1.12**: anchoring no longer tells you the
+next boot will be slow and does not ask you to schedule a restart.
 
-## Known upstream cost: lots of Skyhooks slows the game down
+## Skyhook performance
 
-This is EveJS **261018.1**, not this mod. Measured on a live server with 917
-Skyhooks in 108 systems:
-
-- the first restart after a region anchor took **24 min 42 s** (the vendor
-  initialises one silo per Skyhook on that boot), later restarts are fast;
-- with 5-11 Skyhooks in a system, an **undock** takes 1.7-2.4 s and a **jump**
-  spends 7.9-9.8 s in the client bind, because every scene entry re-hydrates the
-  system's items and orbitals - about **0.6-0.9 s per Skyhook**;
-- each Skyhook is three `items` rows (the Skyhook, its vendor-created reagent
-  silo, and an `item-custody` receipt), so a 9-Skyhook system carries 37 item
-  rows.
-
-The server is otherwise idle and healthy (0.4 ms median in-process `/health`,
-~9% CPU), and none of that time is this mod: it creates Skyhooks through the
-vendor's own API and does no background work afterwards. The fix belongs
-upstream, in the scene bootstrap and the first-boot silo pass.
+The cost measured on EveJS 261018.1 (24 min 42 s first boot with 917 Skyhooks,
+0.6-0.9 s per Skyhook on undock/jump) has been optimised upstream in 261223.2.
+autoSkyHookDeploy 1.1.12 therefore no longer prints the old `###WARNING###`
+slow-restart notices. The mod still creates Skyhooks through the vendor's own API
+and does no background work afterwards.
 
 ## The one-Skyhook-per-planet rule
 
