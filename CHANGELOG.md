@@ -4,6 +4,28 @@ All notable changes to this mod are recorded here. One section per release; the
 version matches `MOD_VERSION` in `loader.js` and the version in
 `evejs-launcher.mod.json`.
 
+## 1.1.12 - 2026-12-24
+
+**Compatibility only: re-checked against EveJS 261223.2.**
+
+- 261223.2 rewrote many server files from CRLF to LF. Comparing content modulo
+  line endings: 16 of the 20 vendor files inspected for this mod are identical,
+  including `chatRuntime`, `chatHub`, `sessionRegistry`, `sovModernState`,
+  `sovSystemRules`, `structureState`, `structureLocation`, `planetOrbitalState`,
+  `warpInPointParity`, `identityAllocator`, `worldData`, `space/runtime.js` and
+  its `dynamicEntities` / `sceneDisposal` / `sceneRegistry` mixins.
+- Four files carry real additions: `chatCommands.js` adds a GM `/nuke` command
+  (an entry in `AVAILABLE_SLASH_COMMANDS` and `COMMANDS_HELP_TEXT`, plus one
+  dispatcher branch); its exported functions and both arrays are still plain
+  writable properties, so the `/ash` overlay still installs. `characterState.js`
+  adds implant/booster signature data around `writeCharacterRecord`;
+  `itemStore.js` adds dogma-change bookkeeping and idempotent grant-receipt
+  cleanup; `gameStore/index.js` adds transient-path handling. None of the
+  functions or 13 runtime vendor entry points this mod uses was removed or
+  changed in contract. Suite 149/149; loader/installer/helper unchanged.
+- `compatibility.evejsVersions` now also lists `261223.2`.
+- No behaviour change, no server source edit.
+
 ## 1.1.11 - 2026-12-02
 
 **Compatibility only: re-checked against EveJS 261130.2.**
