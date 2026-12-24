@@ -1,12 +1,12 @@
 # Auto Skyhook Deploy - installer
 
-Registers the mod's loader with an EveJS 261018.1 installation and keeps the mod
+Registers the mod's loader with an EveJS 261223.2 installation and keeps the mod
 folder in step with this package. It edits three things:
 
 | Deployment | File | What is written |
 |---|---|---|
 | Docker | `docker/entrypoint.sh` | `--require /app/mods/autoSkyHookDeploy/loader.js` on both server launches |
-| Docker build context | `.dockerignore` | `!mods/` and `!mods/**`, because 261018.1's allowlist does not mention `mods/` |
+| Docker build context | `.dockerignore` | `!mods/` and `!mods/**`, because 261223.2's allowlist does not mention `mods/` |
 | Windows native | `StartServer.bat` | an append-only block that adds `--require "<root>/mods/autoSkyHookDeploy/loader.js"` to `NODE_OPTIONS` |
 
 Nothing else in the installation is touched. The `.dockerignore` lines stay in
@@ -83,7 +83,7 @@ They are game state, not mod state.
 Confirm the boot line:
 
 ```
-[autoSkyHookDeploy] v1.0.0 loader ready - /ash anchor|align|remove|unanchor|stop|offset|status|help and !ash work for every character
+[autoSkyHookDeploy] v261223.2.0 loader ready - /ash anchor|align|remove|unanchor|stop|offset|status|help and !ash work for every character
 ```
 
 Then, in the game, `/ash help` (or `!ash help` from ordinary chat).

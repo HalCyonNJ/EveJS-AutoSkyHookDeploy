@@ -1,8 +1,8 @@
 # How Auto Skyhook Deploy works
 
-This document describes what the mod does to an EveJS 261018.1 server, which
+This document describes what the mod does to an EveJS 261223.2 server, which
 vendor entry points it uses, and which rules it will not break. Line references
-are to the 261018.1 tree this mod was developed against
+are to the 261223.2 tree this mod was developed against
 (`server/src/...`, verified against the checkout this mod ships beside).
 
 The mod is a **loader**: it never edits a file on disk. It installs itself by
@@ -45,9 +45,9 @@ Two consequences drive this mod's design:
    exists, and the bootstrap produces the row. A refused read is reported: the
    vendor only derives a row when the item still matches its orbital exactly
    (type 81080, flag 0, owner and location in this system, no private scope).
-2. **261018.1 retired the synthetic per-planet slot.** Earlier releases minted a
+2. **261223.2 retired the synthetic per-planet slot.** Earlier releases minted a
    `SKYHOOK_ITEM_ID_OFFSET + planetID` row for every planet of a claimed system;
-   261018.1 has no such constant and no such row, so "nothing there" simply means
+   261223.2 has no such constant and no such row, so "nothing there" simply means
    free and the mod no longer looks for a slot key. A destroyed record is still
    never recreated, because the bootstrap keeps a destroyed row (`:703`) and the
    mod treats it as a tombstone rather than occupancy.
@@ -269,7 +269,7 @@ presence of a hub.
 
 EveJS **261223.2** has optimised the Skyhook scene/bootstrap path that older builds
 paid on the first boot after anchoring (one silo initialisation per Skyhook) and
-on every scene entry. autoSkyHookDeploy **1.1.12** therefore no longer emits the old
+on every scene entry. autoSkyHookDeploy **261223.2.0** therefore no longer emits the old
 `###WARNING###` slow-restart notices and no longer recommends a restart.
 
 The region anchor still keeps its docked/online gate: it refuses to start unless the
@@ -309,7 +309,7 @@ the reason is reported.
 2. **A sovereignty ledger row that is a real deployment.** Read through the
    vendor (`getSkyhook`, `sovModernState.js:2057`; `listLocalSkyhooks`, `:2071`,
    which is aimed by `identity.solarSystemID`), never from the raw table. On
-   261018.1 a row only exists for a real deployment (the bootstrap derives it from
+   261223.2 a row only exists for a real deployment (the bootstrap derives it from
    an orbital that carries `deployedItem`), so **any row that is not a tombstone is
    occupancy**. There is no synthetic "free slot" row to tell apart any more: the
    `1e12 + planetID` slot of earlier releases is gone, and a claimed planet with
@@ -332,7 +332,7 @@ A destroyed orbital record (`destroyedAtMs` set, or `isOrbitalRecordDestroyed`,
 `planetOrbitalState.js:172`) and a destroyed ledger row are **history, not
 occupancy**. The live game lets a new Skyhook be placed on a planet whose previous
 one was destroyed, and the vendor's launch path has no uniqueness check at all.
-What the bootstrap does on 261018.1 is narrower than it looks: it keeps a destroyed
+What the bootstrap does on 261223.2 is narrower than it looks: it keeps a destroyed
 ledger row (so the decision is remembered), settles and destroys a raid-retained
 one, and deletes any other row it can no longer derive from a live orbital.
 
@@ -346,7 +346,7 @@ here)` rather than as occupied.
 Three policy checks sit on top of occupancy, two of them optional:
 
 - `requireClaimedSystemOwnership` compares the caller's corporation/alliance with
-  the system's sovereignty owner. On 261018.1 there may be no ledger row at all in
+  the system's sovereignty owner. On 261223.2 there may be no ledger row at all in
   a claimed system (no slots any more), so the mod falls back to the system row
   itself (`gameStore.read("sovereignty", "/systems/<id>")`). Only a system with no
   sovereignty row is unclaimed, and that is refused in this mode.
@@ -426,7 +426,7 @@ Both run the vendor's destruction sequence per id, in this order:
    after a partial failure is safe.
 
 **The ledger step moved ahead of the entity step in 1.1.0, and that is not
-cosmetic.** 261018.1 derives ledger rows from live `deployedItem` orbitals; once the
+cosmetic.** EveJS 261223.2 derives ledger rows from live `deployedItem` orbitals; once the
 `items` row is gone the row can no longer be derived, so a tombstone written
 afterwards is a no-op and the "destroyed is remembered" claim would be false.
 Marking it destroyed while the row is still readable is also what makes the
@@ -862,7 +862,7 @@ instead of a guess.
 4. Wraps the whole install and each individual target patch in `try`/`catch`: a
    loader that throws during `--require` would take the server down with it.
 5. Logs one stable line when it is ready:
-   `[autoSkyHookDeploy] v1.1.0 loader ready - /ash anchor|remove|status|help and
+   `[autoSkyHookDeploy] v261223.2.0 loader ready - /ash anchor|remove|status|help and
    !ash work for every character ...`
 
 **Fail closed.** The configuration is read before anything is patched. If any

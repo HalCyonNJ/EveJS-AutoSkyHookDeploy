@@ -1,6 +1,6 @@
 # Auto Skyhook Deploy
 
-A server-side loader mod for **EveJS 261223.2** (261130.2, 261126.2, 261115.2, 261108.1, 261028.1 and 261018.1 also supported) that conjures **Orbital Skyhooks**
+A server-side loader mod for **EveJS 261223.2** that conjures **Orbital Skyhooks**
 (typeID 81080) onto every planet of a solar system that does not already have
 one, and removes them again.
 
@@ -48,17 +48,17 @@ relog during it and it stops immediately at the next step - the systems already
 finished stay committed and verified, nothing is left half-done. A single system
 (`/ash anchor here`, `/ash anchor system <id>`) runs from anywhere.
 
-EveJS **261223.2** has optimised the Skyhook scene/bootstrap path. The old
-slow-restart warning was removed in **1.1.12**: anchoring no longer tells you the
-next boot will be slow and does not ask you to schedule a restart.
+EveJS **261223.2** has optimised the Skyhook scene/bootstrap path. In
+autoSkyHookDeploy **261223.2.0** the old slow-restart warning is removed: anchoring
+no longer tells you the next boot will be slow and does not ask you to schedule a
+restart.
 
 ## Skyhook performance
 
-The cost measured on EveJS 261018.1 (24 min 42 s first boot with 917 Skyhooks,
-0.6-0.9 s per Skyhook on undock/jump) has been optimised upstream in 261223.2.
-autoSkyHookDeploy 1.1.12 therefore no longer prints the old `###WARNING###`
-slow-restart notices. The mod still creates Skyhooks through the vendor's own API
-and does no background work afterwards.
+Earlier EveJS builds carried a heavy Skyhook scene/bootstrap cost. It has been
+optimised upstream in EveJS 261223.2. autoSkyHookDeploy 261223.2.0 therefore no
+longer prints the old `###WARNING###` slow-restart notices. The mod creates
+Skyhooks through the vendor's own API and does no background work afterwards.
 
 ## The one-Skyhook-per-planet rule
 
@@ -69,7 +69,7 @@ on twice**:
 2. a **structure-shaped** Skyhook (typeID 81080 is also registered as a
    sovereignty structure, so a second, competing deploy route exists);
 3. a **sovereignty ledger row for a real deployment** - any record that is not
-   itself a tombstone (EveJS 261018.1 derives these rows from deployed orbitals,
+   itself a tombstone (EveJS 261223.2 derives these rows from deployed orbitals,
    so a row only exists when something is built).
 
 One thing is deliberately **not** occupancy: a **destroyed Skyhook**. Destroying
@@ -78,7 +78,7 @@ record is left exactly where it is as history - never deleted, never cleared -
 and the replacement gets its own item id beside it. The reply counts those
 deployments separately.
 
-EveJS 261018.1 retired the free per-planet *slot* row earlier releases of the
+EveJS 261223.2 retired the free per-planet *slot* row earlier releases of the
 game minted for claimed systems, so a claimed planet with nothing built on it now
 simply has no row at all. The rule above is unchanged: nothing there means free.
 
@@ -86,7 +86,7 @@ Partially populated systems are the normal case. Every deploy reply states three
 counts, whether it deployed anything or not:
 
 ```
-autoSkyHookDeploy v1.1.12: Jita: deployed 3, skipped 2 already present, 1 over a destroyed skyhook
+autoSkyHookDeploy v261223.2.0: Jita: deployed 3, skipped 2 already present, 1 over a destroyed skyhook
   deployed: orbital skyhook at Planet I; orbital skyhook at Planet II; orbital skyhook at Planet III
   over a destroyed skyhook: orbital skyhook at Planet IV (old orbital tombstone - kept as history)
 ```
@@ -95,7 +95,7 @@ If **all** planets are occupied the command fails with a clear error instead of
 reporting a silent success:
 
 ```
-autoSkyHookDeploy v1.1.12: nothing to deploy: Jita: all 5 planets already have a skyhook (5 present); nothing to deploy
+autoSkyHookDeploy v261223.2.0: nothing to deploy: Jita: all 5 planets already have a skyhook (5 present); nothing to deploy
 ```
 
 Each Skyhook is placed **just past the planet's warp-in point** - the one spot a
@@ -181,7 +181,7 @@ After installing:
 Confirm the boot line:
 
 ```
-[autoSkyHookDeploy] v1.1.12 loader ready — /ash anchor|align|remove|unanchor|stop|offset|status|help and !ash work for every character
+[autoSkyHookDeploy] v261223.2.0 loader ready — /ash anchor|align|remove|unanchor|stop|offset|status|help and !ash work for every character
 ```
 
 Then, in the game: `/ash help`, or `!ash help` from ordinary chat.
@@ -241,7 +241,7 @@ directly. It ends with `N/N passed` and exits 0.
 
 ## Requirements
 
-- EveJS 261223.2 (261130.2, 261126.2, 261115.2, 261108.1, 261028.1 and 261018.1 also supported).
+- EveJS 261223.2 only.
 - Node.js 18 or newer for the installer and the test suite.
 - Nothing else: no client change, no item, no module, no skill.
 
