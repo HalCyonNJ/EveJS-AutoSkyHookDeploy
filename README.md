@@ -2,7 +2,7 @@
 
 EveJS **261223.2** server-side mod for native Windows and Docker. Conjure and remove Orbital Skyhooks (typeID 81080) without items or a ship, through `/ash ...` or `!ash ...` in ordinary chat for every character.
 
-**Version:** `261223.2.0` (aligned with EveJS `261223.2`, the only supported server version). No vendor file is edited on disk and no client change is needed.
+**Version:** `261223.2.1` (aligned with EveJS `261223.2`, the only supported server version). No vendor file is edited on disk and no client change is needed.
 
 ## Commands
 
@@ -33,7 +33,7 @@ docker compose build init
 docker compose up -d --no-deps server
 ```
 
-Uninstall with `node installer/uninstall.js --server "<EveJS root>"` and rebuild. Startup log: `[autoSkyHookDeploy] v261223.2.0 loader ready`, followed by the slash-command overlay and plain-chat trigger lines.
+Uninstall with `node installer/uninstall.js --server "<EveJS root>"` and rebuild. Startup log: `[autoSkyHookDeploy] v261223.2.1 loader ready`, followed by the slash-command overlay and plain-chat trigger lines.
 
 ## Docs
 
@@ -44,9 +44,9 @@ Uninstall with `node installer/uninstall.js --server "<EveJS root>"` and rebuild
 ## Discord release post
 
 ```text
-🛰️ Auto Skyhook Deploy 261223.2.0 — for EveJS 261223.2
+🛰️ Auto Skyhook Deploy 261223.2.1 — for EveJS 261223.2
 Conjure, move and remove Orbital Skyhooks with /ash or !ash. Region anchor runs stay docked-only; slow-restart warnings are gone on 261223.2.
 • /ash anchor · align · remove · unanchor · stop · offset · status · help
 • native Windows + Docker, server-side only, no client change
-https://github.com/HalCyonNJ/EveJS-AutoSkyHookDeploy/releases/tag/v261223.2.0
+https://github.com/HalCyonNJ/EveJS-AutoSkyHookDeploy/releases/tag/v261223.2.1
 ```

@@ -850,10 +850,15 @@ instead of a guess.
 `loader.js`:
 
 1. Chains `Module._load`. The previous loader always runs first; this mod only
-   post-processes what comes back. Canonical filenames are resolved with
-   `fs.realpathSync.native`, lowercased on win32, and target requests are
-   resolved with `Module._resolveFilename` inside a `try`/`catch`, so a failed
-   resolution can never break an unrelated `require`.
+   post-processes what comes back. A request that does not end in `chatCommands`
+   or `chatRuntime` (optionally with `.js`) returns immediately, before any path
+   resolution or disk access. Only those two names reach `Module._resolveFilename`
+   and canonicalization (`fs.realpathSync.native`, lowercased on win32); the result
+   is memoized per resolved filename (target or null), so the disk is checked at
+   most once per file. This fast path is required: the server calls cached
+   `require()` in per-tick loops, and canonicalizing every request cost about
+   80 us per call (fixed in 261223.2.1, issue #1). A failed resolution can never
+   break an unrelated `require`.
 2. Patches modules that are **already** in `Module._cache` (a sibling mod's
    preload may have loaded chat earlier) and modules loaded afterwards, through
    the same `applyTarget`.
@@ -862,8 +867,7 @@ instead of a guess.
 4. Wraps the whole install and each individual target patch in `try`/`catch`: a
    loader that throws during `--require` would take the server down with it.
 5. Logs one stable line when it is ready:
-   `[autoSkyHookDeploy] v261223.2.0 loader ready - /ash anchor|remove|status|help and
-   !ash work for every character ...`
+   `[autoSkyHookDeploy] v261223.2.1 loader ready — /ash anchor|align|remove|unanchor|stop|offset|status|help and !ash work for every character ...`
 
 **Fail closed.** The configuration is read before anything is patched. If any
 value has the wrong type or is out of range, every offending key is logged, the

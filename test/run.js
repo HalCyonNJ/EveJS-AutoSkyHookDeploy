@@ -2651,7 +2651,7 @@ test("launcher: the CLI helper writes a protocol-valid reply file", () => {
       protocol: "evejs_launcher_mod_v1",
       requestId,
       action: "install",
-      mod: { id: "autoSkyHookDeploy", version: "261223.2.0", root: modDir, path: modDir },
+      mod: { id: "autoSkyHookDeploy", version: "261223.2.1", root: modDir, path: modDir },
       runtime: { backend: "native", evejsRoot: modDir, clientRoot: null },
       profile: null,
       settings: {},
@@ -5023,6 +5023,70 @@ test("the whole loader chain installs both seams and patches cached modules", ()
     assert.strictEqual(result.plain.code, "none");
     assert.match(result.plain.message, /autoSkyHookDeploy - \/ash/u);
     assert.strictEqual(result.replies, 2);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a repeated require() does not touch the disk for unrelated files", () => {
+  // The server calls require() inside per-tick loops (for example the mining state
+  // reads a cached sibling module per rock), so the hook runs thousands of times per
+  // tick. Only the two target files may cost a canonical path lookup, once each.
+  const root = tmpdir("ashd-require-");
+  try {
+    const chatCommandsFile = path.join(root, "server", "src", "services", "chat", "chatCommands.js");
+    fs.mkdirSync(path.dirname(chatCommandsFile), { recursive: true });
+    fs.writeFileSync(
+      chatCommandsFile,
+      [
+        '"use strict";',
+        "const AVAILABLE_SLASH_COMMANDS = ['help', 'motd'];",
+        "const COMMANDS_HELP_TEXT = ['/help', '/motd'];",
+        "function executeChatCommand(session, rawMessage) {",
+        "  return { handled: true, message: `vanilla:${rawMessage}` };",
+        "}",
+        "module.exports = { AVAILABLE_SLASH_COMMANDS, COMMANDS_HELP_TEXT, executeChatCommand };",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+    fs.mkdirSync(path.join(root, "server", "src", "_secondary", "chat"), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, "server", "src", "_secondary", "chat", "chatRuntime.js"),
+      "module.exports = { broadcastLocalMessage() {}, sendChannelMessage() {} };\n",
+      "utf8",
+    );
+    fs.writeFileSync(path.join(root, "server", "other.js"), "module.exports = {};\n", "utf8");
+    const code = [
+      "const fs = require('node:fs');",
+      "const path = require('node:path');",
+      "const root = process.argv[1];",
+      "process.env.EVEJS_AUTO_SKYHOOK_DEPLOY = '0';",
+      `const loader = require(${JSON.stringify(loaderPath)});`,
+      "let lookups = 0;",
+      "const state = loader.install({",
+      "  runtimeRoot: root,",
+      "  environment: { EVEJS_AUTO_SKYHOOK_DEPLOY: '1' },",
+      "  realpath: (file) => { lookups += 1; return fs.realpathSync.native(file); },",
+      "});",
+      "const count = (file) => {",
+      "  const resolved = path.join(root, file);",
+      "  lookups = 0;",
+      "  for (let index = 0; index < 100; index += 1) require(resolved);",
+      "  return lookups;",
+      "};",
+      "const other = count('server/other.js');",
+      "const target = count('server/src/services/chat/chatCommands.js');",
+      "const runtime = count('server/src/_secondary/chat/chatRuntime.js');",
+      "console.log('RESULT:' + JSON.stringify({ other, target, runtime, applied: state.api.applied() }));",
+    ].join("\n");
+    const child = runNode(["-e", code, root], { env: { ...process.env } });
+    assert.strictEqual(child.status, 0, child.stderr || child.stdout);
+    const result = parseChildResult(child.stdout);
+    assert.strictEqual(result.other, 0, "an unrelated cached require must not canonicalize anything");
+    assert.strictEqual(result.target, 1, "the chatCommands target is canonicalized once, then memoized");
+    assert.strictEqual(result.runtime, 1, "the chatRuntime target is canonicalized once, then memoized");
+    assert.deepStrictEqual(result.applied, ["chatCommands", "chatRuntime"]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

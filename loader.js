@@ -10,7 +10,7 @@ const chatCommand = require("./lib/chatCommand");
 const plainChat = require("./lib/plainChat");
 const { createRuntime, createServerDeps } = require("./lib/runtime");
 
-const MOD_VERSION = "261223.2.0";
+const MOD_VERSION = "261223.2.1";
 const MOD_DIR = __dirname;
 const RUNTIME_ROOT = path.resolve(MOD_DIR, "../..");
 const LOG_PREFIX = "[autoSkyHookDeploy]";
@@ -32,6 +32,13 @@ const TARGETS = Object.freeze({
   chatCommands: "server/src/services/chat/chatCommands.js",
   chatRuntime: "server/src/_secondary/chat/chatRuntime.js",
 });
+
+// Fast reject for the hot path: only a request that names one of the two target files
+// can possibly be ours. Derived from TARGETS so the two stay in step.
+const TARGET_REQUEST = new RegExp(
+  `(?:${Object.values(TARGETS).map((relative) => path.posix.basename(relative, ".js")).join("|")})(?:\\.js)?$`,
+  "iu",
+);
 
 function log(message) {
   console.log(`${LOG_PREFIX} ${message}`);
@@ -253,6 +260,10 @@ function install(options = {}) {
   chatRuntimeFilename = chatRuntimeTarget ? chatRuntimeTarget.filename : null;
   const previousLoad = Module._load;
   const applied = new Set();
+  // Resolved filename -> target (or null), so a cached require() asks the disk at most
+  // once per file. The server calls require() inside per-tick loops (e.g. mining), so
+  // resolveFilename + canonicalize must not run for every unrelated request.
+  const targetByFilename = new Map();
 
   function applyTarget(target, exported) {
     if (!exported || typeof exported !== "object") {
@@ -362,14 +373,20 @@ function install(options = {}) {
 
   function hookedLoad(request, parent, isMain) {
     const exported = previousLoad.apply(this, arguments);
-    if (Module.isBuiltin(request)) {
+    // Hot path: a request that cannot name either target leaves here before the path
+    // is resolved or the disk is touched.
+    if (typeof request !== "string" || !TARGET_REQUEST.test(request)) {
       return exported;
     }
     const filename = resolveFilename(request, parent, isMain);
     if (!filename) {
       return exported;
     }
-    const target = targetMap.get(canonicalize(filename, options));
+    let target = targetByFilename.get(filename);
+    if (target === undefined) {
+      target = targetMap.get(canonicalize(filename, options)) || null;
+      targetByFilename.set(filename, target);
+    }
     if (!target) {
       return exported;
     }
