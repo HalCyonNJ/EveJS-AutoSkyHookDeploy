@@ -26,6 +26,11 @@ const REGION_NAME = "Domain";
 const OTHER_REGION_ID = 10000044;
 const CORPORATION_ID = 98000001;
 const ALLIANCE_ID = 99000001;
+const TARGET_CORPORATION_ID = 98000002;
+const TARGET_CORPORATION_NAME = "MM Corporation";
+const TARGET_CORPORATION_TICKER = "MMCC";
+const OTHER_ALLIANCE_ID = 99000002;
+const NPC_CORPORATION_ID = 1000001;
 const CHARACTER_ID = 140000005;
 const SKYHOOK_ITEM_ID_OFFSET = 1000000000000;
 const results = [];
@@ -94,9 +99,9 @@ function orbital(planetID, itemID, options = {}) {
     typeID: 81080,
     planetID,
     solarSystemID: SYSTEM_ID,
-    ownerID: options.ownerID || CORPORATION_ID,
-    corporationID: options.corporationID || CORPORATION_ID,
-    allianceID: options.allianceID || ALLIANCE_ID,
+    ownerID: options.ownerID === undefined ? CORPORATION_ID : options.ownerID,
+    corporationID: options.corporationID === undefined ? CORPORATION_ID : options.corporationID,
+    allianceID: options.allianceID === undefined ? ALLIANCE_ID : options.allianceID,
     state: options.state == null ? 0 : options.state,
     destroyedAtMs: options.destroyedAtMs || 0,
   };
@@ -133,6 +138,38 @@ function createFixture(options = {}) {
     orbitals: [...(options.orbitals || [])],
     ledger: { ...(options.ledger || {}) },
     structures: [...(options.structures || [])],
+    // Player corporations the explicit target may name. 98000002 has no
+    // alliance on purpose: a target-corporation deployment must not inherit the
+    // caller's 99000001.
+    corporations: {
+      [String(CORPORATION_ID)]: {
+        corporationID: CORPORATION_ID,
+        corporationName: "Star Innovation Holding",
+        tickerName: "SAHA",
+        allianceID: ALLIANCE_ID,
+        isNPC: false,
+        deleted: 0,
+      },
+      [String(TARGET_CORPORATION_ID)]: {
+        corporationID: TARGET_CORPORATION_ID,
+        corporationName: TARGET_CORPORATION_NAME,
+        tickerName: TARGET_CORPORATION_TICKER,
+        allianceID: null,
+        isNPC: false,
+        deleted: 0,
+      },
+      [String(NPC_CORPORATION_ID)]: {
+        corporationID: NPC_CORPORATION_ID,
+        corporationName: "NPC Test Corporation",
+        tickerName: "NPC",
+        allianceID: null,
+        isNPC: true,
+        deleted: 0,
+      },
+      ...(options.corporations || {}),
+    },
+    // Optional sovereignty claim override for the target-ownership gate tests.
+    claim: options.claim ? { solarSystemID: SYSTEM_ID, ...options.claim } : null,
     calls: [],
     throwOn: options.throwOn || null,
     createFailure: options.createFailure || null,
@@ -299,6 +336,9 @@ function createFixture(options = {}) {
         record("ensureOrbitalForItem", { itemID: item.itemID, options: orbitalOptions });
         const entry = orbital(item.itemID && orbitalOptions.planetID, item.itemID, {
           state: -5,
+          ownerID: orbitalOptions.ownerID,
+          corporationID: orbitalOptions.corporationID,
+          allianceID: orbitalOptions.allianceID == null ? 0 : orbitalOptions.allianceID,
         });
         entry.planetID = orbitalOptions.planetID;
         entry.solarSystemID = orbitalOptions.solarSystemID;
@@ -561,7 +601,7 @@ function createFixture(options = {}) {
             if (fixture.unclaimedSystem) return { success: true, data: null };
             return {
               success: true,
-              data: {
+              data: fixture.claim || {
                 solarSystemID: SYSTEM_ID,
                 corporationID: CORPORATION_ID,
                 allianceID: ALLIANCE_ID,
@@ -578,6 +618,17 @@ function createFixture(options = {}) {
         corporationID: CORPORATION_ID,
         allianceID: ALLIANCE_ID,
       }),
+    }),
+    getCorporationState: () => ({
+      isNpcCorporationID: (corporationID) => {
+        record("isNpcCorporationID", { corporationID });
+        const numeric = Number(corporationID);
+        return numeric >= 1000000 && numeric < 2000000;
+      },
+      getCorporationRecord: (corporationID) => {
+        record("getCorporationRecord", { corporationID });
+        return fixture.corporations[String(corporationID)] || null;
+      },
     }),
     // The anchor gate asks the vendor's own predicates: is this still the caller's
     // live session, and is it docked? The fixture answers both from its own state so a
@@ -4348,6 +4399,238 @@ test("plan: ownerMode chooses who owns the conjured skyhook", () => {
     corporation.fixture.calls.find((entry) => entry.fn === "createSpaceItemForOwner").ownerID,
     CORPORATION_ID,
   );
+});
+
+test("anchor corp: explicit target owns the item, orbital record and ledger read-back", () => {
+  const { fixture, deps } = createFixture();
+  const runtime = createRuntimeWith(fixture, deps);
+  const config = configModule.load(modDir, {});
+  const reply = chatCommand.handleCommand(
+    runtime,
+    config,
+    session(),
+    `anchor here corp ${TARGET_CORPORATION_ID}`,
+  ).message;
+
+  assert.match(reply, /deployed 3/u, reply);
+  assert.match(
+    reply,
+    new RegExp(`owned by ${TARGET_CORPORATION_NAME} \\[${TARGET_CORPORATION_TICKER}\\]`, "u"),
+    reply,
+  );
+  const creates = fixture.calls.filter((entry) => entry.fn === "createSpaceItemForOwner");
+  assert.strictEqual(creates.length, 3);
+  for (const call of creates) {
+    assert.strictEqual(call.ownerID, TARGET_CORPORATION_ID);
+  }
+  const orbitalCalls = fixture.calls.filter((entry) => entry.fn === "ensureOrbitalForItem");
+  assert.strictEqual(orbitalCalls.length, 3);
+  for (const call of orbitalCalls) {
+    assert.strictEqual(call.options.ownerID, TARGET_CORPORATION_ID);
+    assert.strictEqual(call.options.corporationID, TARGET_CORPORATION_ID);
+    assert.strictEqual(call.options.allianceID, null, "a corporation with no alliance records none");
+  }
+  for (const item of fixture.items.values()) {
+    assert.strictEqual(item.ownerID, TARGET_CORPORATION_ID);
+  }
+  assert.strictEqual(fixture.orbitals.length, 3);
+  for (const record of fixture.orbitals) {
+    assert.strictEqual(record.ownerID, TARGET_CORPORATION_ID);
+    assert.strictEqual(record.corporationID, TARGET_CORPORATION_ID);
+    assert.strictEqual(record.allianceID, 0);
+  }
+  const reads = fixture.calls.filter((entry) => entry.fn === "getSkyhook");
+  assert.strictEqual(reads.length, 3);
+  for (const read of reads) {
+    assert.strictEqual(read.identity.characterID, CHARACTER_ID);
+    assert.strictEqual(read.identity.corporationID, TARGET_CORPORATION_ID);
+    assert.strictEqual(read.identity.allianceID, 0);
+    assert.strictEqual(read.identity.solarSystemID, SYSTEM_ID);
+  }
+  assert.deepStrictEqual(
+    fixture.calls.filter((entry) => entry.fn === "getCorporationRecord")
+      .map((entry) => entry.corporationID),
+    [TARGET_CORPORATION_ID],
+  );
+  // The caller's own corporation/alliance were not written anywhere on the new rows.
+  assert.notStrictEqual(session().corporationID, TARGET_CORPORATION_ID);
+  assert.notStrictEqual(session().allianceID, 0);
+});
+
+test("anchor corp: the target corporation's own alliance is recorded, not the caller's", () => {
+  const { fixture, deps } = createFixture({
+    corporations: {
+      [String(TARGET_CORPORATION_ID)]: {
+        corporationID: TARGET_CORPORATION_ID,
+        corporationName: TARGET_CORPORATION_NAME,
+        tickerName: TARGET_CORPORATION_TICKER,
+        allianceID: OTHER_ALLIANCE_ID,
+        isNPC: false,
+        deleted: 0,
+      },
+    },
+  });
+  const runtime = createRuntimeWith(fixture, deps);
+  const config = configModule.load(modDir, {});
+  const reply = chatCommand.handleCommand(
+    runtime,
+    config,
+    session({ allianceID: ALLIANCE_ID }),
+    `anchor system ${SYSTEM_ID} corp ${TARGET_CORPORATION_ID}`,
+  ).message;
+
+  assert.match(reply, /deployed 3/u, reply);
+  const orbitalCall = fixture.calls.find((entry) => entry.fn === "ensureOrbitalForItem");
+  assert.strictEqual(orbitalCall.options.ownerID, TARGET_CORPORATION_ID);
+  assert.strictEqual(orbitalCall.options.corporationID, TARGET_CORPORATION_ID);
+  assert.strictEqual(orbitalCall.options.allianceID, OTHER_ALLIANCE_ID);
+  assert.notStrictEqual(orbitalCall.options.allianceID, ALLIANCE_ID);
+  assert.strictEqual(fixture.orbitals[0].allianceID, OTHER_ALLIANCE_ID);
+  assert.strictEqual(fixture.orbitals[0].corporationID, TARGET_CORPORATION_ID);
+  const read = fixture.calls.find((entry) => entry.fn === "getSkyhook");
+  assert.strictEqual(read.identity.corporationID, TARGET_CORPORATION_ID);
+  assert.strictEqual(read.identity.allianceID, OTHER_ALLIANCE_ID);
+});
+
+test("anchor corp: explicit target overrides ownerMode character", () => {
+  const { fixture, deps } = createFixture();
+  const runtime = createRuntimeWith(fixture, deps, { ownerMode: "character" });
+  const config = configModule.load(modDir, {});
+  const reply = chatCommand.handleCommand(
+    runtime,
+    config,
+    session(),
+    `anchor here corp ${TARGET_CORPORATION_ID}`,
+  ).message;
+
+  assert.match(reply, /deployed 3/u, reply);
+  const creates = fixture.calls.filter((entry) => entry.fn === "createSpaceItemForOwner");
+  assert.strictEqual(creates.length, 3);
+  for (const call of creates) {
+    assert.strictEqual(call.ownerID, TARGET_CORPORATION_ID);
+    assert.notStrictEqual(call.ownerID, CHARACTER_ID);
+  }
+  const orbitalCall = fixture.calls.find((entry) => entry.fn === "ensureOrbitalForItem");
+  assert.strictEqual(orbitalCall.options.ownerID, TARGET_CORPORATION_ID);
+  assert.strictEqual(orbitalCall.options.corporationID, TARGET_CORPORATION_ID);
+});
+
+test("anchor corp: invalid or unusable targets are refused before anything is created", () => {
+  const { fixture, deps } = createFixture();
+  fixture.corporations["98000009"] = {
+    corporationID: 98000009,
+    corporationName: "Closed Corporation",
+    tickerName: "CLSD",
+    allianceID: null,
+    isNPC: false,
+    deleted: 1,
+  };
+  const runtime = createRuntimeWith(fixture, deps);
+  const config = configModule.load(modDir, {});
+  const cases = [
+    ["anchor here corp 99999999", /no corporation has id 99999999/u],
+    [`anchor here corp ${NPC_CORPORATION_ID}`, /is an NPC corporation; name a player corporation/u],
+    ["anchor here corp 98000009", /Closed Corporation \[CLSD\] is deleted/u],
+    [`anchor here corp ${CHARACTER_ID}`, new RegExp(`no corporation has id ${CHARACTER_ID}`, "u")],
+    ["anchor here corp abc", /"abc" is not a corporation id/u],
+    ["anchor here corp 0", /"0" is not a valid corporation id/u],
+    ["anchor here corp -1", /"-1" is not a corporation id/u],
+    ["anchor here corp", /\/ash anchor corp needs a corporation id after it/u],
+    ["anchor here corp 98000002 extra", /put corp <corporation id> once, at the end/u],
+    [`anchor corp ${TARGET_CORPORATION_ID}`, /needs here, system SYSTEMID or region REGIONID before corp/u],
+  ];
+  for (const [argument, expected] of cases) {
+    const before = fixture.calls.length;
+    const message = chatCommand.handleCommand(runtime, config, session(), argument).message;
+    assert.match(message, expected, argument);
+    assert.strictEqual(
+      fixture.calls.slice(before).some((entry) => (
+        entry.fn === "createSpaceItemForOwner" || entry.fn === "ensureOrbitalForItem"
+      )),
+      false,
+      `${argument} must not create or attach anything`,
+    );
+  }
+  assert.strictEqual(fixture.calls.some((entry) => entry.fn === "createSpaceItemForOwner"), false);
+});
+
+test("anchor region corp: every system in the run uses the target corporation", () => {
+  const systems = [SYSTEM_ID, OTHER_SYSTEM_ID];
+  const planets = systems.map((systemID, index) => ({
+    ...planet(40009001 + (index * 100), `Target ${index + 1}`, 1),
+    solarSystemID: systemID,
+  }));
+  const clock = createClock();
+  const messages = [];
+  const run = startRegionRun(
+    clock,
+    messages,
+    {
+      planets,
+      solarSystems: systems.map((systemID) => ({
+        solarSystemID: systemID, regionID: REGION_ID, security: -0.5, factionID: 0,
+      })),
+    },
+    `anchor region ${REGION_ID} corp ${TARGET_CORPORATION_ID}`,
+  );
+
+  assert.match(
+    run.reply,
+    new RegExp(`every Skyhook deployed by this run will be owned by ${TARGET_CORPORATION_NAME} \\[${TARGET_CORPORATION_TICKER}\\]`, "u"),
+    run.reply,
+  );
+  assert.strictEqual(run.fixture.calls.some((entry) => entry.fn === "createSpaceItemForOwner"), false);
+  clock.advance(100000);
+
+  const creates = run.fixture.calls.filter((entry) => entry.fn === "createSpaceItemForOwner");
+  assert.strictEqual(creates.length, 2);
+  for (const call of creates) {
+    assert.strictEqual(call.ownerID, TARGET_CORPORATION_ID);
+  }
+  const orbitals = run.fixture.calls.filter((entry) => entry.fn === "ensureOrbitalForItem");
+  assert.strictEqual(orbitals.length, 2);
+  for (const call of orbitals) {
+    assert.strictEqual(call.options.ownerID, TARGET_CORPORATION_ID);
+    assert.strictEqual(call.options.corporationID, TARGET_CORPORATION_ID);
+    assert.strictEqual(call.options.allianceID, null);
+  }
+  const reads = run.fixture.calls.filter((entry) => entry.fn === "getSkyhook");
+  assert.strictEqual(reads.length, 2);
+  for (const read of reads) {
+    assert.strictEqual(read.identity.corporationID, TARGET_CORPORATION_ID);
+    assert.strictEqual(read.identity.allianceID, 0);
+  }
+  const summary = messages[messages.length - 1];
+  assert.match(summary, /finished - 2 of 2 systems done/u, summary);
+  assert.match(summary, /0 anomalies, 0 failed system\(s\)/u, summary);
+  assert.strictEqual(clock.pending(), 0);
+});
+
+test("plan: claimed-system gate checks the explicit target corporation, not the caller", () => {
+  const { fixture, deps } = createFixture({
+    claim: { corporationID: TARGET_CORPORATION_ID, allianceID: 0 },
+  });
+  const runtime = createRuntimeWith(fixture, deps, { requireClaimedSystemOwnership: true });
+  const resolved = runtime.resolveCorporationOwner(TARGET_CORPORATION_ID);
+  assert.strictEqual(resolved.ok, true);
+  const targetPlan = runtime.buildPlan(SYSTEM_ID, session(), resolved.owner);
+  assert.strictEqual(targetPlan.error, null);
+  assert.strictEqual(targetPlan.ownerID, TARGET_CORPORATION_ID);
+  assert.strictEqual(targetPlan.ownerAllianceID, 0);
+  // The caller's own org does not hold this system.
+  assert.match(
+    runtime.buildPlan(SYSTEM_ID, session()).error,
+    /belongs to another corporation or alliance/u,
+  );
+
+  const own = createFixture();
+  const owned = createRuntimeWith(own.fixture, own.deps, { requireClaimedSystemOwnership: true });
+  const refused = owned.buildPlan(
+    SYSTEM_ID,
+    session(),
+    owned.resolveCorporationOwner(TARGET_CORPORATION_ID).owner,
+  );
+  assert.match(refused.error, /belongs to another corporation or alliance/u);
 });
 
 test("a throwing vendor call is caught and reported, never propagated", () => {

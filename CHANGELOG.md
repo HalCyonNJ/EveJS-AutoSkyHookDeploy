@@ -2,6 +2,16 @@
 
 Auto Skyhook Deploy for EveJS 261223.2. Only the current release is documented here; older releases remain available on the repository's GitHub Releases page.
 
+## 261223.2.3 - 2026-12-26
+
+**Choose the owner corporation: `/ash anchor ... corp <corpID>`.**
+
+- `anchor` accepts an optional trailing `corp <corpID>` for `here`, `system <id>`, `region <id>` and bare system ids; `/ash a` and `!ash` work the same. Without the suffix, commands and `ownerMode` behave as before.
+- The target must be an existing, non-deleted player corporation. NPC corporations, character ids, non-numeric values and trailing rubbish are refused before anything is created. No configuration key was added.
+- The item row, orbital record and sovereignty ledger are owned by the target corporation. `ownerID` and `corporationID` are the target; the orbital `allianceID` is the target corporation's current alliance (or none), never the caller's. An explicit target overrides `ownerMode`, and `requireClaimedSystemOwnership` checks the target organisation's claim.
+- Region runs keep the target for every system. The reply names the owner; post-deploy read-back and verification use the owner's context and check the corporation/alliance on the item, orbital record and ledger.
+- Suite: **156/156** passing, including single-system, region, owner-alliance, ownerMode override, ownership-gate and refusal cases.
+
 ## 261223.2.1 - 2026-12-25
 
 **Performance fix: cached `require()` no longer touches the disk.** Fixes [#1](https://github.com/HalCyonNJ/EveJS-AutoSkyHookDeploy/issues/1).

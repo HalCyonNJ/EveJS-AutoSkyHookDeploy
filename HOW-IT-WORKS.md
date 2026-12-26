@@ -65,7 +65,28 @@ looks like a success.
 
 ## 2. Deploying one skyhook
 
-`/ash anchor` builds a plan, then executes it planet by planet. Per planet:
+`/ash anchor` builds a plan, then executes it planet by planet.
+
+**Choosing the owner (261223.2.3).** Ownership of a Skyhook is corporate: the
+item `ownerID`, the orbital `ownerID`/`corporationID` and the derived sovereignty
+ledger `corporationID` are all the owning corporation. Without an explicit
+target nothing changes: `ownerMode: "corporation"` uses the caller's corporation
+(character as the existing fallback), `ownerMode: "character"` uses the caller's
+character, and the orbital `allianceID` is the caller's alliance or none. With
+`/ash anchor ... corp <corpID>`, the target is resolved through
+`corporationState.getCorporationRecord(id)` and must exist, not be deleted and
+not be an NPC corporation (`record.isNPC` or `isNpcCorporationID`). The target
+corporation is then the owner for every Skyhook in the command, regardless of
+`ownerMode`; its own current `record.allianceID`, or zero/none, is the only
+alliance written. The caller's corporation and alliance are never copied onto a
+target-owned Skyhook. A region run stores the resolved target once and every
+system it works uses it. `requireClaimedSystemOwnership` checks the claim
+against the target corporation and its own alliance. The reply names the owner
+corporation (name and ticker, never a raw id), and the post-deploy `getSkyhook`
+read-back, item/orbital verification and ledger owner checks all run in that
+owner's context.
+
+Per planet:
 
 1. **Create the space row.** `itemStore.createSpaceItemForOwner(OWNER, S, 81080,
    { position, direction, targetPoint, mode: "STOP", createdAtMs: Date.now(),
@@ -209,7 +230,10 @@ runtime path:
   (`createLiveConfig.readValue`/`writeValue`).
 2. **Attach the orbital record.** `planetOrbitalState.ensureOrbitalForItem(
    created.data, { solarSystemID: S, planetID: P, ownerID: OWNER, corporationID:
-   OWNER, allianceID: <caller's alliance or null> })`. `ensureOrbitalForItem`
+   OWNER, allianceID: <OWNER's alliance or null> })`. `allianceID` is the
+   caller's alliance without an explicit target, or the target corporation's
+   own current alliance (none when it has none) with `corp <corpID>`.
+   `ensureOrbitalForItem`
    requires `categoryID === CATEGORY_ORBITAL (46)` (`:759`), runs
    `beginSkyhookActivation` (`:550`) and stores the record. Because
    `beginSkyhookActivation` forces `UNANCHORED -> ONLINING` with
@@ -867,7 +891,7 @@ instead of a guess.
 4. Wraps the whole install and each individual target patch in `try`/`catch`: a
    loader that throws during `--require` would take the server down with it.
 5. Logs one stable line when it is ready:
-   `[autoSkyHookDeploy] v261223.2.1 loader ready — /ash anchor|align|remove|unanchor|stop|offset|status|help and !ash work for every character ...`
+   `[autoSkyHookDeploy] v261223.2.3 loader ready — /ash anchor|align|remove|unanchor|stop|offset|status|help and !ash work for every character ...`
 
 **Fail closed.** The configuration is read before anything is patched. If any
 value has the wrong type or is out of range, every offending key is logged, the
